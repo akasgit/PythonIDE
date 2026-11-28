@@ -68,9 +68,29 @@ The installer:
   Both are 32-bit, so they work on 32-bit and 64-bit Windows;
 - installs PythonIDE and adds it to the Start menu and the desktop.
 
-It needs an administrator account and **Windows 7 SP1 or newer**. On Windows 7 the
-update **KB2533623** must also be installed. Most labs already have it; if Python
-fails to install, install that update from Microsoft and run the installer again.
+It needs an administrator account and **Windows 7 SP1 or newer**.
+
+#### Windows 7 without Service Pack 1
+
+If the installer says *"PythonIDE needs Windows 7 Service Pack 1"*, the computer has
+the original Windows 7 from 2009. Python 3.8 cannot be installed there, so install
+these two free Microsoft updates first. Download them once and copy them to each
+computer with a pen drive.
+
+1. Check the computer: right-click **Computer** → **Properties**.
+   - If *Service Pack 1* is not shown under the Windows edition, the computer needs SP1.
+   - *System type* shows whether Windows is 32-bit (**X86**) or 64-bit (**X64**).
+2. Open the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com):
+   - search for **KB976932** (Service Pack 1) and download the X86 or X64 file:
+     about 540 MB (X86) or 900 MB (X64);
+   - search for **KB3063858** (it replaces KB2533623, which Python needs on
+     Windows 7) and download the same type.
+3. Install SP1 first. It takes 30–60 minutes and restarts the computer, so keep a
+   few GB of disk space free. Then install KB3063858.
+4. Run `PythonIDE-Setup` again.
+
+If Python fails to install on a Windows 7 computer that *does* have SP1, install
+KB3063858 (step 2) and run the installer again.
 
 The uninstaller (Control Panel → Programs) removes PythonIDE. Python stays
 installed, because other programs may use it.

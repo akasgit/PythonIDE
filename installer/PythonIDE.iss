@@ -44,6 +44,11 @@ MinVersion=6.1sp1
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+; Shown on Windows 7 without Service Pack 1 (see MinVersion). Python 3.8
+; cannot be installed there, so tell the teacher exactly what to download.
+WindowsServicePackRequired=PythonIDE needs Windows 7 Service Pack 1 (SP1). This computer does not have it yet, and Python cannot be installed without it.%n%nHow to fix it (free updates from Microsoft):%n%n1. On a computer with internet, open www.catalog.update.microsoft.com%n2. Search for KB976932 (this is SP1) and download the file for this computer:%n     X86 = 32-bit Windows,  X64 = 64-bit Windows%n     (right-click Computer > Properties > System type shows which)%n3. Search for KB3063858 and download it too (X86 or X64, same as above).%n4. Copy both to this computer (a pen drive is fine). Install SP1 first, restart, then install KB3063858.%n5. Run this PythonIDE setup again.
+
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
 

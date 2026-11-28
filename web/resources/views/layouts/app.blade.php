@@ -29,6 +29,11 @@
         @endauth
     </nav>
     <div class="who">
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" title="Switch to dark mode">
+            <svg class="moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21 14.5A9 9 0 0 1 9.5 3a.6.6 0 0 0-.8-.7A10 10 0 1 0 21.7 15.3a.6.6 0 0 0-.7-.8z"/></svg>
+            <svg class="sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></g></svg>
+            <span class="theme-toggle-label">Dark</span>
+        </button>
         @auth
             <a href="{{ route('account') }}" title="Account" class="me">{{ auth()->user()->name }}</a>
             <form method="post" action="{{ route('logout') }}">@csrf<button class="link">Log out</button></form>
@@ -37,6 +42,32 @@
         @endauth
     </div>
 </header>
+<script>
+    // Header button: switch between light and dark colours on every page.
+    (function () {
+        var button = document.getElementById('theme-toggle');
+        var label = button.querySelector('.theme-toggle-label');
+        function current() { return document.documentElement.dataset.theme || 'light'; }
+        function show() {
+            var dark = current() === 'dark';
+            button.setAttribute('aria-pressed', dark ? 'true' : 'false');
+            button.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+            label.textContent = dark ? 'Light' : 'Dark';
+        }
+        button.addEventListener('click', function () {
+            var next = current() === 'dark' ? 'light' : 'dark';
+            if (window.PythonIDE && window.PythonIDE.setTheme) {
+                window.PythonIDE.setTheme(next); // the editor also resizes code for the theme
+            } else {
+                document.documentElement.dataset.theme = next;
+                try { localStorage.setItem('pythonide.theme', next); } catch (e) {}
+            }
+            show();
+        });
+        window.addEventListener('pythonide:theme', show); // F9 or the View menu in the editor
+        show();
+    })();
+</script>
 @hasSection('full')
     @yield('full')
 @else

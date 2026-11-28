@@ -82,7 +82,9 @@ class PythonIdeTest extends TestCase
         $this->get('/ide')->assertOk()
             ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin')
             ->assertHeader('Cross-Origin-Embedder-Policy', 'require-corp')
-            ->assertSee('IDE_CONFIG', false);
+            ->assertSee('IDE_CONFIG', false)
+            ->assertSee('id="theme-toggle"', false);
+        $this->get('/login')->assertOk()->assertSee('id="theme-toggle"', false);
         $this->get('/ide/python/runner')->assertOk()
             ->assertHeader('Content-Type', 'text/plain; charset=utf-8')
             ->assertHeader('Cross-Origin-Embedder-Policy', 'require-corp');

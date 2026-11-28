@@ -124,6 +124,25 @@ const finished = (page, text, timeout) => page.waitForFunction((t) => document.g
   await page.screenshot({ path: SHOTS + '/web_projector.png' });
   await page.keyboard.press('F9');
 
+  // 9b. Header light/dark button, in sync with the View menu
+  await page.click('#theme-toggle');
+  const darkNow = await page.evaluate(() => [document.documentElement.dataset.theme, localStorage.getItem('pythonide.theme'),
+    document.querySelector('#view-menu [data-theme=dark]').classList.contains('on'), document.getElementById('theme-toggle').getAttribute('aria-pressed')]);
+  check('header button switches to dark', JSON.stringify(darkNow) === JSON.stringify(['dark', 'dark', true, 'true']), JSON.stringify(darkNow));
+  await page.screenshot({ path: SHOTS + '/web_dark_toggle.png' });
+  await page.keyboard.press('F9'); // dark -> projector: the button offers "Dark" again
+  check('button follows F9', (await page.getAttribute('#theme-toggle', 'aria-pressed')) === 'false');
+  await page.click('#theme-toggle');
+  await page.click('#theme-toggle');
+  check('button back to light', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light');
+  const other = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await other.goto(BASE + '/login');
+  await other.click('#theme-toggle');
+  check('button works on other pages', (await other.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+  await other.screenshot({ path: SHOTS + '/web_login_dark.png' });
+  await other.click('#theme-toggle');
+  await other.close();
+
   // 10. Student logs in and saves; teacher sees it
   const student = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   student.on('dialog', (d) => d.accept('Area program'));

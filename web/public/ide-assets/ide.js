@@ -808,7 +808,9 @@
         store.set('theme', name);
         markChoices();
         applySize();
+        window.dispatchEvent(new Event('pythonide:theme')); // updates the header button
     }
+    window.PythonIDE = { setTheme: applyTheme };
 
     function setLanguage(lang) {
         language = lang;

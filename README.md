@@ -89,23 +89,20 @@ computer with a pen drive.
    few GB of disk space free. Then install KB3063858.
 4. Run `PythonIDE-Setup` again.
 
-#### Windows 7 with SP1: the Python update
+#### Windows 7 with SP1: "Python could not be installed"
 
-Python also needs update **KB3063858** on Windows 7 (it replaces KB2533623). The
-installer **includes this update and installs it by itself**:
+Python also needs update **KB3063858** on Windows 7 (it replaces KB2533623).
+Setup checks for it first. If it seems to be missing, setup explains what to download
+and asks whether to continue. If Python's install still fails:
 
-1. If the update is missing, setup installs it first (the *Ready* page says so).
-2. Windows restarts once.
-3. After the restart, log in: setup starts again by itself and installs Python and
-   PythonIDE. If it does not start, run `PythonIDE-Setup` again.
+1. Download **KB3063858** from the
+   [Microsoft Update Catalog](https://www.catalog.update.microsoft.com). Take X86 for
+   32-bit Windows, X64 for 64-bit.
+2. Install it and restart.
+3. Run `PythonIDE-Setup` again. It installs Python and fixes the PythonIDE shortcuts.
 
-This needs the **Windows Update** service to be allowed to run. If it is disabled,
-setup says so. Turn it on (*Start* → `services.msc` → *Windows Update* → Startup type
-*Manual* → *Start*) and run setup again.
-
-If Python's install still fails, run `PythonIDE-Setup` again after a restart. Until
-Python is installed, the PythonIDE shortcut opens `Start PythonIDE.bat`, which says
-what is missing. Python's own log of the failed install is in
+Until then the PythonIDE shortcut opens `Start PythonIDE.bat`, which says what is
+missing. Python's own log of the failed install is in
 `C:\ProgramData\PythonIDE\python-install.log`. Send that file if you need help.
 
 The uninstaller (Control Panel → Programs) removes PythonIDE. Python stays

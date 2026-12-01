@@ -53,17 +53,6 @@ jobs:
             }
           }
 
-      - name: Look up Windows 7 updates in the Update Catalog (temporary check)
-        run: |
-          foreach ($kb in 'KB2533623', 'KB3063858', 'KB3125574') {
-            $page = (Invoke-WebRequest "https://www.catalog.update.microsoft.com/Search.aspx?q=$kb" -UseBasicParsing).Content
-            $rows = [regex]::Matches($page, "id=['""]([0-9a-fA-F-]{36})_link['""][^>]*>([\s\S]*?)</a>") |
-              ForEach-Object { (($_.Groups[2].Value -replace '<[^>]+>', '') -replace '\s+', ' ').Trim() }
-            Write-Host "== $kb : $(@($rows).Count) results"
-            $rows | ForEach-Object { Write-Host "   $_" }
-          }
-          throw "Temporary check only"
-
       - name: Install Inno Setup
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
@@ -88,10 +77,7 @@ jobs:
 
       - name: Install on a Windows 10/11 PC without Python (Python 3.12 chosen)
         timeout-minutes: 15
-        # /TESTWIN7UPDATE=1 also runs the Windows 7 update step; on this newer
-        # Windows the update is "not needed", so setup must carry on normally.
-        run: |
-          ./installer/test-install.ps1 -ExpectedPython Python312-32 -PythonPreinstalledOnRunner -ExtraArgs '/TESTWIN7UPDATE=1' -ExpectLog 'KB3063858: wusa returned'
+        run: ./installer/test-install.ps1 -ExpectedPython Python312-32 -PythonPreinstalledOnRunner
 
       - name: Show install logs
         if: failure()

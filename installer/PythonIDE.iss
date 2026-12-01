@@ -12,15 +12,9 @@
 ; The Python installers must be in the installer folder. The GitHub workflow
 ; in .github/workflows/build-installer.yml downloads them.
 ;
-; On Windows 7 without update KB3063858 (which Python needs), setup installs
-; the bundled update first, restarts Windows and then starts itself again.
-; The update files must be in installer\windows7 (the GitHub workflow
-; downloads them from the Microsoft Update Catalog).
-;
 ; For testing, "/FORCEPYTHON38=1" on the setup command line makes it choose
-; Python 3.8 as it would on Windows 7, "/TESTPYTHONFAIL=1" makes it act as
-; if Python's installer had failed, and "/TESTWIN7UPDATE=1" makes it try to
-; install the Windows 7 update even on newer Windows.
+; Python 3.8 as it would on Windows 7, and "/TESTPYTHONFAIL=1" makes it act as
+; if Python's installer had failed.
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -60,9 +54,6 @@ WindowsServicePackRequired=PythonIDE needs Windows 7 Service Pack 1 (SP1). This 
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
 
 [Files]
-; The Windows 7 update Python needs. Only unpacked when it must be installed.
-Source: "windows7\KB3063858-x86.msu"; Flags: dontcopy
-Source: "windows7\KB3063858-x64.msu"; Flags: dontcopy
 ; Python is installed right after this file is copied (AfterInstall), so it
 ; is ready before the shortcuts below are created.
 Source: "{#PythonOld}"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedPythonOld; AfterInstall: InstallPython
@@ -182,84 +173,23 @@ begin
   Result := False;
 end;
 
-var
-  NeedWindows7Update: Boolean;
-
-{ A copy of this setup that runs again after the restart (see PrepareToInstall). }
-function ResumeSetupFile(): String;
-begin
-  Result := ExpandConstant('{commonappdata}\PythonIDE\PythonIDE-Setup-resume.exe');
-end;
-
 function InitializeSetup(): Boolean;
 begin
   PythonWPath := FindPython();
   Result := True;
-  NeedWindows7Update := ((PythonWPath = '') and IsWindows7() and not HasPythonUpdateForWindows7()) or
-                        (ExpandConstant('{param:TESTWIN7UPDATE|0}') = '1');
-  { Tidy up the copy left from an earlier "install update, restart" round. }
-  if CompareText(ExpandConstant('{srcexe}'), ResumeSetupFile()) <> 0 then
-    DeleteFile(ResumeSetupFile());
-end;
-
-{ Runs before anything is installed. On Windows 7 without KB3063858, install
-  the bundled update, then restart Windows and start this setup again. }
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-var
-  Msu, Wusa: String;
-  Code: Integer;
-begin
-  Result := '';
-  if not NeedWindows7Update then
-    Exit;
-  if IsWin64 then
-  begin
-    Msu := 'KB3063858-x64.msu';
-    Wusa := ExpandConstant('{sysnative}\wusa.exe');
-  end
-  else
-  begin
-    Msu := 'KB3063858-x86.msu';
-    Wusa := ExpandConstant('{sys}\wusa.exe');
-  end;
-  WizardForm.PreparingLabel.Caption := 'Installing the Windows 7 update Python needs (KB3063858). Please wait...';
-  ExtractTemporaryFile(Msu);
-  if not Exec(Wusa, '"' + ExpandConstant('{tmp}\') + Msu + '" /quiet /norestart', '', SW_HIDE,
-              ewWaitUntilTerminated, Code) then
-    Code := -1;
-  Log('KB3063858: wusa returned ' + IntToStr(Code));
-
-  if (Code = 0) or (Code = 3010) then
-  begin
-    { Installed. It works only after a restart, so restart now and run this
-      setup again automatically when Windows starts. }
-    ForceDirectories(ExtractFileDir(ResumeSetupFile()));
-    if FileCopy(ExpandConstant('{srcexe}'), ResumeSetupFile(), False) then
-      RegWriteStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\RunOnce', 'PythonIDESetup',
-                          '"' + ResumeSetupFile() + '"');
-    NeedsRestart := True;
-    Result := 'Windows 7 needed an update for Python (KB3063858). It has been installed.' + #13#10 + #13#10 +
-              'Windows must restart now. After the restart, log in: PythonIDE setup starts again by ' +
-              'itself and finishes installing Python and PythonIDE.' + #13#10 + #13#10 +
-              '(If it does not start, run PythonIDE-Setup again.)';
-  end
-  else if (Code = 2359302) or (Code = -2145124329) then
-    { 2359302 = already installed, -2145124329 = not needed on this Windows. }
-    Log('KB3063858: already installed or not needed')
-  else
-  begin
-    if Code = -2147024862 then
-      Result := 'The Windows 7 update KB3063858 could not be installed because the "Windows Update" ' +
-                'service is turned off.' + #13#10 + #13#10 +
-                'Turn it on (Start > type services.msc > Windows Update > Startup type: Manual > Start), ' +
-                'then run this PythonIDE setup again.'
-    else
-      SuppressibleMsgBox('The Windows 7 update KB3063858, which Python needs, could not be installed ' +
-                         '(error ' + IntToStr(Code) + '). Setup will try to install Python anyway.' + #13#10 + #13#10 +
-                         'If Python fails to install, install KB3063858 from www.catalog.update.microsoft.com, ' +
-                         'restart, and run this setup again.',
-                         mbError, MB_OK, IDOK);
-  end;
+  if (PythonWPath = '') and IsWindows7() and not HasPythonUpdateForWindows7() then
+    { SuppressibleMsgBox: a silent install (/SUPPRESSMSGBOXES) does not stop
+      here; it carries on, as answering Yes would. }
+    Result := SuppressibleMsgBox(
+      'Python needs a Windows 7 update that this computer does not seem to have: KB3063858.' + #13#10 + #13#10 +
+      'Without it, installing Python will probably fail.' + #13#10 + #13#10 +
+      'How to fix it (free, from Microsoft):' + #13#10 +
+      '1. On a computer with internet, open www.catalog.update.microsoft.com' + #13#10 +
+      '2. Search for KB3063858 and download it: X86 = 32-bit Windows, X64 = 64-bit Windows' + #13#10 +
+      '    (right-click Computer > Properties > System type shows which).' + #13#10 +
+      '3. Install it on this computer, restart, and run this PythonIDE setup again.' + #13#10 + #13#10 +
+      'Do you want to continue anyway?',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDYES) = IDYES;
 end;
 
 function NeedPython(): Boolean;
@@ -389,10 +319,6 @@ begin
   Result := MemoDirInfo + NewLine + NewLine;
   if MemoTasksInfo <> '' then
     Result := Result + MemoTasksInfo + NewLine + NewLine;
-  if NeedWindows7Update then
-    Result := Result + 'Windows 7 update:' + NewLine + Space +
-              'KB3063858 (needed by Python) will be installed first. Windows then restarts once ' +
-              'and setup continues by itself.' + NewLine + NewLine;
   Result := Result + 'Python:' + NewLine;
   if PythonWPath = '' then
     Result := Result + Space + 'Python ' + PythonVersionName() + ' will be installed (no suitable Python was found).'

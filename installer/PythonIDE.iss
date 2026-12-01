@@ -13,7 +13,8 @@
 ; in .github/workflows/build-installer.yml downloads them.
 ;
 ; For testing, "/FORCEPYTHON38=1" on the setup command line makes it choose
-; Python 3.8 as it would on Windows 7.
+; Python 3.8 as it would on Windows 7, and "/TESTPYTHONFAIL=1" makes it act as
+; if Python's installer had failed.
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -68,13 +69,13 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{app}\examples"; Permissions: users-modify
 
 [Icons]
-Name: "{group}\PythonIDE"; Filename: "{code:PythonW}"; Parameters: """{app}\start.pyw"""; WorkingDir: "{app}"; IconFilename: "{app}\pythonide\icon.ico"; Comment: "Python editor for students"
+Name: "{group}\PythonIDE"; Filename: "{code:LaunchFile}"; Parameters: "{code:LaunchParams}"; WorkingDir: "{app}"; IconFilename: "{app}\pythonide\icon.ico"; Comment: "Python editor for students"
 Name: "{group}\Teacher examples folder"; Filename: "{app}\examples"
 Name: "{group}\Uninstall PythonIDE"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\PythonIDE"; Filename: "{code:PythonW}"; Parameters: """{app}\start.pyw"""; WorkingDir: "{app}"; IconFilename: "{app}\pythonide\icon.ico"; Comment: "Python editor for students"; Tasks: desktopicon
+Name: "{autodesktop}\PythonIDE"; Filename: "{code:LaunchFile}"; Parameters: "{code:LaunchParams}"; WorkingDir: "{app}"; IconFilename: "{app}\pythonide\icon.ico"; Comment: "Python editor for students"; Tasks: desktopicon
 
 [Run]
-Filename: "{code:PythonW}"; Parameters: """{app}\start.pyw"""; WorkingDir: "{app}"; Description: "Start PythonIDE now"; Flags: postinstall nowait skipifsilent
+Filename: "{code:LaunchFile}"; Parameters: "{code:LaunchParams}"; WorkingDir: "{app}"; Description: "Start PythonIDE now"; Flags: postinstall nowait skipifsilent; Check: PythonFound
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\pythonide\__pycache__"
@@ -141,10 +142,52 @@ begin
   ScanRegistry(HKCU, Result, Minor);
 end;
 
+function IsWindows7(): Boolean;
+begin
+  Result := (GetWindowsVersion shr 16) = $0601;
+end;
+
+{ Python 3.8 on Windows 7 needs update KB2533623 (replaced by KB3063858).
+  Later Windows 7 rollups include it too. Look for any of them among the
+  installed Windows update packages. If we cannot tell, assume it is there. }
+function HasPythonUpdateForWindows7(): Boolean;
+var
+  Names: TArrayOfString;
+  I, Root: Integer;
+begin
+  Result := True;
+  if not IsWindows7() then
+    Exit;
+  if IsWin64 then
+    Root := HKLM64
+  else
+    Root := HKLM;
+  if not RegGetSubkeyNames(Root, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages', Names) then
+    Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+  begin
+    if (Pos('KB2533623', Names[I]) > 0) or (Pos('KB3063858', Names[I]) > 0) or
+       (Pos('KB3125574', Names[I]) > 0) or (Pos('RollupFix', Names[I]) > 0) then
+      Exit;
+  end;
+  Result := False;
+end;
+
 function InitializeSetup(): Boolean;
 begin
   PythonWPath := FindPython();
   Result := True;
+  if (PythonWPath = '') and IsWindows7() and not HasPythonUpdateForWindows7() then
+    Result := MsgBox(
+      'Python needs a Windows 7 update that this computer does not seem to have: KB3063858.' + #13#10 + #13#10 +
+      'Without it, installing Python will probably fail.' + #13#10 + #13#10 +
+      'How to fix it (free, from Microsoft):' + #13#10 +
+      '1. On a computer with internet, open www.catalog.update.microsoft.com' + #13#10 +
+      '2. Search for KB3063858 and download it: X86 = 32-bit Windows, X64 = 64-bit Windows' + #13#10 +
+      '    (right-click Computer > Properties > System type shows which).' + #13#10 +
+      '3. Install it on this computer, restart, and run this PythonIDE setup again.' + #13#10 + #13#10 +
+      'Do you want to continue anyway?',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
 
 function NeedPython(): Boolean;
@@ -193,10 +236,15 @@ begin
     Result := ExpandConstant('{commonpf32}\Python312-32');
 end;
 
+function PythonLogFile(): String;
+begin
+  Result := ExpandConstant('{commonappdata}\PythonIDE\python-install.log');
+end;
+
 procedure InstallPython();
 var
   Code: Integer;
-  Params: String;
+  Params, Advice: String;
 begin
   WizardForm.StatusLabel.Caption := 'Installing Python ' + PythonVersionName() + '. This can take a few minutes...';
   { /passive shows Python's progress bar; a silent setup stays fully silent.
@@ -209,26 +257,58 @@ begin
   Params := Params + ' InstallAllUsers=1 PrependPath=1 Include_tcltk=1 Include_pip=1 ' +
             'Include_launcher=0 Include_test=0 Include_doc=0 AssociateFiles=0 ' +
             'Shortcuts=1 TargetDir="' + PythonDir() + '"';
-  if not Exec(ExpandConstant('{tmp}\') + PythonInstallerName(), Params, '', SW_SHOW,
-              ewWaitUntilTerminated, Code) then
+  { Python's installer writes its own log, so a failure can be looked into. }
+  ForceDirectories(ExtractFileDir(PythonLogFile()));
+  Params := Params + ' /log "' + PythonLogFile() + '"';
+  if ExpandConstant('{param:TESTPYTHONFAIL|0}') = '1' then
+    Code := 1  { for the automatic tests: behave as if Python's installer failed }
+  else if not Exec(ExpandConstant('{tmp}\') + PythonInstallerName(), Params, '', SW_SHOW,
+                   ewWaitUntilTerminated, Code) then
     Code := -1;
   if (Code <> 0) and (Code <> 3010) then
+  begin
+    if IsWindows7() then
+      Advice := 'On Windows 7 this is usually because update KB3063858 is missing. Download it from ' +
+                'www.catalog.update.microsoft.com (X86 = 32-bit, X64 = 64-bit Windows), install it, ' +
+                'restart, and run this PythonIDE setup again.'
+    else
+      Advice := 'Restart the computer and run this PythonIDE setup again. If it still fails, install ' +
+                'Python ' + PythonVersionName() + ' from python.org, then run this setup again.';
     MsgBox('Python could not be installed (error code ' + IntToStr(Code) + ').' + #13#10 + #13#10 +
-           'PythonIDE will be installed, but it needs Python to work. Please install ' +
-           'Python ' + PythonVersionName() + ' from python.org (tick "Add Python to PATH"), then start PythonIDE ' +
-           'with "Start PythonIDE.bat" in ' + ExpandConstant('{app}') + '.',
+           Advice + #13#10 + #13#10 +
+           'Details are in ' + PythonLogFile() + #13#10 + #13#10 +
+           'PythonIDE itself will still be installed. Until Python is installed, its shortcut ' +
+           'explains what to do.',
            mbError, MB_OK);
+  end;
   PythonWPath := FindPython();
 end;
 
-{ Used by the shortcuts: the pythonw.exe that will start PythonIDE. }
-function PythonW(Param: String): String;
+{ Used by the shortcuts. With Python: pythonw.exe start.pyw. Without Python
+  (its install failed): "Start PythonIDE.bat", which says what to do, instead
+  of a shortcut to a pythonw.exe that does not exist. Running this setup again
+  after Python is installed fixes the shortcuts. }
+function LaunchFile(Param: String): String;
 begin
   if PythonWPath = '' then
     PythonWPath := FindPython();
-  if PythonWPath = '' then
-    PythonWPath := PythonDir() + '\pythonw.exe';
-  Result := PythonWPath;
+  if PythonWPath <> '' then
+    Result := PythonWPath
+  else
+    Result := ExpandConstant('{app}\Start PythonIDE.bat');
+end;
+
+function LaunchParams(Param: String): String;
+begin
+  if PythonWPath <> '' then
+    Result := '"' + ExpandConstant('{app}\start.pyw') + '"'
+  else
+    Result := '';
+end;
+
+function PythonFound(): Boolean;
+begin
+  Result := PythonWPath <> '';
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,

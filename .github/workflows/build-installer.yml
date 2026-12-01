@@ -67,6 +67,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
           Get-ChildItem installer\Output
 
+      - name: Python install fails - shortcut must explain instead of breaking
+        timeout-minutes: 15
+        run: ./installer/test-install.ps1 -ExpectedPython Python38-32 -ExtraArgs '/FORCEPYTHON38=1 /TESTPYTHONFAIL=1' -PythonInstallFails
+
       - name: Install on a "Windows 7" PC without Python (Python 3.8 expected)
         timeout-minutes: 15
         run: ./installer/test-install.ps1 -ExpectedPython Python38-32 -ExtraArgs '/FORCEPYTHON38=1'

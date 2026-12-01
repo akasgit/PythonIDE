@@ -89,8 +89,21 @@ computer with a pen drive.
    few GB of disk space free. Then install KB3063858.
 4. Run `PythonIDE-Setup` again.
 
-If Python fails to install on a Windows 7 computer that *does* have SP1, install
-KB3063858 (step 2) and run the installer again.
+#### Windows 7 with SP1: "Python could not be installed"
+
+Python also needs update **KB3063858** on Windows 7 (it replaces KB2533623).
+Setup checks for it first. If it seems to be missing, setup explains what to download
+and asks whether to continue. If Python's install still fails:
+
+1. Download **KB3063858** from the
+   [Microsoft Update Catalog](https://www.catalog.update.microsoft.com). Take X86 for
+   32-bit Windows, X64 for 64-bit.
+2. Install it and restart.
+3. Run `PythonIDE-Setup` again. It installs Python and fixes the PythonIDE shortcuts.
+
+Until then the PythonIDE shortcut opens `Start PythonIDE.bat`, which says what is
+missing. Python's own log of the failed install is in
+`C:\ProgramData\PythonIDE\python-install.log`. Send that file if you need help.
 
 The uninstaller (Control Panel → Programs) removes PythonIDE. Python stays
 installed, because other programs may use it.

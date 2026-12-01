@@ -59,12 +59,18 @@ jobs:
           # 32-bit and 64-bit Windows 7 files. Only files signed by Microsoft are used.
           New-Item -ItemType Directory -Force installer/windows7 | Out-Null
           $search = (Invoke-WebRequest 'https://www.catalog.update.microsoft.com/Search.aspx?q=KB3063858' -UseBasicParsing).Content
-          $rows = [regex]::Matches($search, "id=['""]([0-9a-f-]{36})_link['""][^>]*>\s*([^<]+?)\s*</a>")
+          Write-Host "Catalog search page: $($search.Length) characters"
+          # Each result is a link with id="<update id>_link" around the update's title.
+          $rows = [regex]::Matches($search, "id=['""]([0-9a-fA-F-]{36})_link['""][^>]*>([\s\S]*?)</a>") |
+            ForEach-Object { [pscustomobject]@{ Id = $_.Groups[1].Value; Title = (($_.Groups[2].Value -replace '<[^>]+>', '') -replace '\s+', ' ').Trim() } }
+          Write-Host "Found $(@($rows).Count) results:"
+          $rows | ForEach-Object { Write-Host "  $($_.Id)  $($_.Title)" }
+          if (-not $rows) { Write-Host $search.Substring(0, [Math]::Min(3000, $search.Length)) }
           $wanted = @{ 'x86' = '^Update for Windows 7 \(KB3063858\)$'; 'x64' = '^Update for Windows 7 for x64-based Systems \(KB3063858\)$' }
           foreach ($arch in $wanted.Keys) {
-            $row = $rows | Where-Object { $_.Groups[2].Value.Trim() -match $wanted[$arch] } | Select-Object -First 1
+            $row = $rows | Where-Object { $_.Title -match $wanted[$arch] } | Select-Object -First 1
             if (-not $row) { throw "KB3063858 ($arch) was not found in the Update Catalog" }
-            $id = $row.Groups[1].Value
+            $id = $row.Id
             $body = 'updateIDs=[{"size":0,"languages":"","uidInfo":"' + $id + '","updateID":"' + $id + '"}]'
             $dialog = (Invoke-WebRequest 'https://www.catalog.update.microsoft.com/DownloadDialog.aspx' -Method Post -Body $body -ContentType 'application/x-www-form-urlencoded' -UseBasicParsing).Content
             $url = [regex]::Match($dialog, "files\[0\]\.url\s*=\s*'([^']+)'").Groups[1].Value

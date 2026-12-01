@@ -178,7 +178,9 @@ begin
   PythonWPath := FindPython();
   Result := True;
   if (PythonWPath = '') and IsWindows7() and not HasPythonUpdateForWindows7() then
-    Result := MsgBox(
+    { SuppressibleMsgBox: a silent install (/SUPPRESSMSGBOXES) does not stop
+      here; it carries on, as answering Yes would. }
+    Result := SuppressibleMsgBox(
       'Python needs a Windows 7 update that this computer does not seem to have: KB3063858.' + #13#10 + #13#10 +
       'Without it, installing Python will probably fail.' + #13#10 + #13#10 +
       'How to fix it (free, from Microsoft):' + #13#10 +
@@ -187,7 +189,7 @@ begin
       '    (right-click Computer > Properties > System type shows which).' + #13#10 +
       '3. Install it on this computer, restart, and run this PythonIDE setup again.' + #13#10 + #13#10 +
       'Do you want to continue anyway?',
-      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDYES) = IDYES;
 end;
 
 function NeedPython(): Boolean;
@@ -274,12 +276,12 @@ begin
     else
       Advice := 'Restart the computer and run this PythonIDE setup again. If it still fails, install ' +
                 'Python ' + PythonVersionName() + ' from python.org, then run this setup again.';
-    MsgBox('Python could not be installed (error code ' + IntToStr(Code) + ').' + #13#10 + #13#10 +
+    SuppressibleMsgBox('Python could not be installed (error code ' + IntToStr(Code) + ').' + #13#10 + #13#10 +
            Advice + #13#10 + #13#10 +
            'Details are in ' + PythonLogFile() + #13#10 + #13#10 +
            'PythonIDE itself will still be installed. Until Python is installed, its shortcut ' +
            'explains what to do.',
-           mbError, MB_OK);
+           mbError, MB_OK, IDOK);
   end;
   PythonWPath := FindPython();
 end;

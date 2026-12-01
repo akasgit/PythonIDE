@@ -53,47 +53,16 @@ jobs:
             }
           }
 
-      - name: Download the Windows 7 update Python needs (KB3063858)
+      - name: Look up Windows 7 updates in the Update Catalog (temporary check)
         run: |
-          # Find the update in the Microsoft Update Catalog and download the
-          # 32-bit and 64-bit Windows 7 files. Only files signed by Microsoft are used.
-          New-Item -ItemType Directory -Force installer/windows7 | Out-Null
-          $search = (Invoke-WebRequest 'https://www.catalog.update.microsoft.com/Search.aspx?q=KB3063858' -UseBasicParsing).Content
-          Write-Host "Catalog search page: $($search.Length) characters"
-          # Each result is a link with id="<update id>_link" around the update's title.
-          $rows = [regex]::Matches($search, "id=['""]([0-9a-fA-F-]{36})_link['""][^>]*>([\s\S]*?)</a>") |
-            ForEach-Object { [pscustomobject]@{ Id = $_.Groups[1].Value; Title = (($_.Groups[2].Value -replace '<[^>]+>', '') -replace '\s+', ' ').Trim() } }
-          Write-Host "Found $(@($rows).Count) results:"
-          $rows | ForEach-Object { Write-Host "  $($_.Id)  $($_.Title)" }
-          if (-not $rows) { Write-Host $search.Substring(0, [Math]::Min(3000, $search.Length)) }
-          # Show the raw page around each Windows 7 result, to see how it is written.
-          $i = 0
-          foreach ($m in [regex]::Matches($search, 'Windows 7')) {
-            if ($i -ge 4) { break }
-            $start = [Math]::Max(0, $m.Index - 700)
-            Write-Host "----- around 'Windows 7' at $($m.Index):"
-            Write-Host $search.Substring($start, [Math]::Min(900, $search.Length - $start))
-            $i++
+          foreach ($kb in 'KB2533623', 'KB3063858', 'KB3125574') {
+            $page = (Invoke-WebRequest "https://www.catalog.update.microsoft.com/Search.aspx?q=$kb" -UseBasicParsing).Content
+            $rows = [regex]::Matches($page, "id=['""]([0-9a-fA-F-]{36})_link['""][^>]*>([\s\S]*?)</a>") |
+              ForEach-Object { (($_.Groups[2].Value -replace '<[^>]+>', '') -replace '\s+', ' ').Trim() }
+            Write-Host "== $kb : $(@($rows).Count) results"
+            $rows | ForEach-Object { Write-Host "   $_" }
           }
-          $wanted = @{ 'x86' = '^(Security )?Update for Windows 7 \(KB3063858\)$'; 'x64' = '^(Security )?Update for Windows 7 for x64-based Systems \(KB3063858\)$' }
-          foreach ($arch in $wanted.Keys) {
-            $row = $rows | Where-Object { $_.Title -match $wanted[$arch] } | Select-Object -First 1
-            if (-not $row) { throw "KB3063858 ($arch) was not found in the Update Catalog" }
-            $id = $row.Id
-            $body = 'updateIDs=[{"size":0,"languages":"","uidInfo":"' + $id + '","updateID":"' + $id + '"}]'
-            $dialog = (Invoke-WebRequest 'https://www.catalog.update.microsoft.com/DownloadDialog.aspx' -Method Post -Body $body -ContentType 'application/x-www-form-urlencoded' -UseBasicParsing).Content
-            $url = [regex]::Match($dialog, "files\[0\]\.url\s*=\s*'([^']+)'").Groups[1].Value
-            if (-not $url) { throw "No download address for KB3063858 ($arch)" }
-            $file = "installer/windows7/KB3063858-$arch.msu"
-            Write-Host "KB3063858 $arch : $url"
-            Invoke-WebRequest $url -OutFile $file -UseBasicParsing
-            $sig = Get-AuthenticodeSignature $file
-            Write-Host "  $((Get-Item $file).Length) bytes, signature: $($sig.Status) - $($sig.SignerCertificate.Subject)"
-            Write-Host "  SHA256: $((Get-FileHash $file -Algorithm SHA256).Hash)"
-            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
-              throw "KB3063858 ($arch) is not signed by Microsoft"
-            }
-          }
+          throw "Temporary check only"
 
       - name: Install Inno Setup
         run: |

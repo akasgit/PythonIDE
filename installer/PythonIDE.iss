@@ -48,7 +48,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Messages]
 ; Shown on Windows 7 without Service Pack 1 (see MinVersion). Python 3.8
 ; cannot be installed there, so tell the teacher exactly what to download.
-WindowsServicePackRequired=PythonIDE needs Windows 7 Service Pack 1 (SP1). This computer does not have it yet, and Python cannot be installed without it.%n%nHow to fix it (free updates from Microsoft):%n%n1. On a computer with internet, open www.catalog.update.microsoft.com%n2. Search for KB976932 (this is SP1) and download the file for this computer:%n     X86 = 32-bit Windows,  X64 = 64-bit Windows%n     (right-click Computer > Properties > System type shows which)%n3. Search for KB3063858 and download it too (X86 or X64, same as above).%n4. Copy both to this computer (a pen drive is fine). Install SP1 first, restart, then install KB3063858.%n5. Run this PythonIDE setup again.
+WindowsServicePackRequired=PythonIDE needs Windows 7 Service Pack 1 (SP1). This computer does not have it yet, and Python cannot be installed without it.%n%nHow to fix it (free updates from Microsoft):%n%n1. On a computer with internet, open www.catalog.update.microsoft.com%n2. Search for KB976932 (this is SP1) and download the file for this computer:%n     X86 = 32-bit Windows,  X64 = 64-bit Windows%n     (right-click Computer > Properties > System type shows which)%n3. Also download KB3020369 and KB3125574 (Windows 7, same X86 or X64). Python needs them too.%n4. Copy them to this computer (a pen drive is fine). Install SP1, restart, then KB3020369, then KB3125574, and restart again.%n5. Run this PythonIDE setup again.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
@@ -148,7 +148,9 @@ begin
 end;
 
 { Python 3.8 on Windows 7 needs update KB2533623 (replaced by KB3063858).
-  Later Windows 7 rollups include it too. Look for any of them among the
+  The Windows 7 "convenience rollup" KB3125574 and later rollups include it.
+  Only KB3125574 is still offered for Windows 7 on the Microsoft Update
+  Catalog, so that is the one the messages recommend. Look for any of them among the
   installed Windows update packages. If we cannot tell, assume it is there. }
 function HasPythonUpdateForWindows7(): Boolean;
 var
@@ -181,13 +183,13 @@ begin
     { SuppressibleMsgBox: a silent install (/SUPPRESSMSGBOXES) does not stop
       here; it carries on, as answering Yes would. }
     Result := SuppressibleMsgBox(
-      'Python needs a Windows 7 update that this computer does not seem to have: KB3063858.' + #13#10 + #13#10 +
-      'Without it, installing Python will probably fail.' + #13#10 + #13#10 +
+      'Python needs Windows 7 updates that this computer does not seem to have.' + #13#10 + #13#10 +
+      'Without them, installing Python will probably fail.' + #13#10 + #13#10 +
       'How to fix it (free, from Microsoft):' + #13#10 +
       '1. On a computer with internet, open www.catalog.update.microsoft.com' + #13#10 +
-      '2. Search for KB3063858 and download it: X86 = 32-bit Windows, X64 = 64-bit Windows' + #13#10 +
+      '2. Download KB3020369 and KB3125574 for Windows 7: X86 = 32-bit, X64 = 64-bit Windows' + #13#10 +
       '    (right-click Computer > Properties > System type shows which).' + #13#10 +
-      '3. Install it on this computer, restart, and run this PythonIDE setup again.' + #13#10 + #13#10 +
+      '3. Install KB3020369 first, then KB3125574, restart, and run this PythonIDE setup again.' + #13#10 + #13#10 +
       'Do you want to continue anyway?',
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDYES) = IDYES;
 end;
@@ -270,9 +272,10 @@ begin
   if (Code <> 0) and (Code <> 3010) then
   begin
     if IsWindows7() then
-      Advice := 'On Windows 7 this is usually because update KB3063858 is missing. Download it from ' +
-                'www.catalog.update.microsoft.com (X86 = 32-bit, X64 = 64-bit Windows), install it, ' +
-                'restart, and run this PythonIDE setup again.'
+      Advice := 'On Windows 7 this is usually because a Windows update Python needs is missing. ' +
+                'From www.catalog.update.microsoft.com download KB3020369 and KB3125574 for Windows 7 ' +
+                '(X86 = 32-bit, X64 = 64-bit Windows), install them in that order, restart, and run this ' +
+                'PythonIDE setup again.'
     else
       Advice := 'Restart the computer and run this PythonIDE setup again. If it still fails, install ' +
                 'Python ' + PythonVersionName() + ' from python.org, then run this setup again.';

@@ -74,7 +74,7 @@ It needs an administrator account and **Windows 7 SP1 or newer**.
 
 If the installer says *"PythonIDE needs Windows 7 Service Pack 1"*, the computer has
 the original Windows 7 from 2009. Python 3.8 cannot be installed there, so install
-these two free Microsoft updates first. Download them once and copy them to each
+these free Microsoft updates first. Download them once and copy them to each
 computer with a pen drive.
 
 1. Check the computer: right-click **Computer** → **Properties**.
@@ -83,22 +83,27 @@ computer with a pen drive.
 2. Open the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com):
    - search for **KB976932** (Service Pack 1) and download the X86 or X64 file:
      about 540 MB (X86) or 900 MB (X64);
-   - search for **KB3063858** (it replaces KB2533623, which Python needs on
-     Windows 7) and download the same type.
+   - search for **KB3020369** and **KB3125574** and download the Windows 7 files of the
+     same type. Python needs these too (see the next section).
 3. Install SP1 first. It takes 30–60 minutes and restarts the computer, so keep a
-   few GB of disk space free. Then install KB3063858.
+   few GB of disk space free. Then install KB3020369, then KB3125574, and restart.
 4. Run `PythonIDE-Setup` again.
 
 #### Windows 7 with SP1: "Python could not be installed"
 
-Python also needs update **KB3063858** on Windows 7 (it replaces KB2533623).
-Setup checks for it first. If it seems to be missing, setup explains what to download
-and asks whether to continue. If Python's install still fails:
+On Windows 7, Python needs update KB2533623. Microsoft no longer offers that update
+(or its replacement KB3063858) for Windows 7. It is included in the **Windows 7
+convenience rollup KB3125574**, which is still on the Microsoft Update Catalog. Setup
+checks for these updates first. If they seem to be missing, setup explains what to
+download and asks whether to continue. If Python's install still fails:
 
-1. Download **KB3063858** from the
-   [Microsoft Update Catalog](https://www.catalog.update.microsoft.com). Take X86 for
-   32-bit Windows, X64 for 64-bit.
-2. Install it and restart.
+1. From the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com),
+   download the Windows 7 files of:
+   - **KB3020369**, a small servicing update that must be installed first;
+   - **KB3125574**, the convenience rollup: about 300 MB for X86, 500 MB for X64.
+
+   Take X86 for 32-bit Windows, X64 for 64-bit.
+2. Install KB3020369, then KB3125574, and restart.
 3. Run `PythonIDE-Setup` again. It installs Python and fixes the PythonIDE shortcuts.
 
 Until then the PythonIDE shortcut opens `Start PythonIDE.bat`, which says what is

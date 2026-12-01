@@ -44,10 +44,12 @@ if ($PythonPreinstalledOnRunner) {
     if (-not (Select-String -Path $log -Pattern ([regex]::Escape($installer)) -Quiet)) {
         throw "The installer did not choose $installer"
     }
-    $pyLog = Get-ChildItem $env:TEMP -Filter 'Python *.log' | Where-Object { $_.Name -notmatch '_\d+_' } |
-        Sort-Object LastWriteTime | Select-Object -Last 1
-    if (-not (Select-String -Path $pyLog.FullName -Pattern 'Exit code: 0x0' -Quiet)) {
-        throw "Python's installer did not finish successfully ($($pyLog.Name))"
+    # The PythonIDE installer asks Python's installer to log here.
+    $pyLog = "$env:ProgramData\PythonIDE\python-install.log"
+    if (-not (Test-Path $pyLog)) { throw "Python's install log is missing: $pyLog" }
+    if (-not (Select-String -Path $pyLog -Pattern 'Exit code: 0x0' -Quiet)) {
+        Get-Content $pyLog -Tail 30
+        throw "Python's installer did not finish successfully"
     }
     Write-Host "OK: $installer was chosen and Python's installer finished successfully."
     exit 0

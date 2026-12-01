@@ -82,7 +82,7 @@ jobs:
       - name: Show install logs
         if: failure()
         run: |
-          Get-ChildItem $env:TEMP -Filter 'Python *.log' | Sort-Object LastWriteTime | Select-Object -Last 3 | ForEach-Object {
+          Get-ChildItem "$env:ProgramData\PythonIDE", $env:TEMP -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 3 | ForEach-Object {
             Write-Host "===== $($_.Name)"; Get-Content $_.FullName -Tail 60
           }
           Get-ChildItem $env:RUNNER_TEMP -Filter 'install-*.log' | ForEach-Object {

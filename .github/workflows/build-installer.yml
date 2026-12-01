@@ -53,6 +53,33 @@ jobs:
             }
           }
 
+      - name: Download the Windows 7 update Python needs (KB3063858)
+        run: |
+          # Find the update in the Microsoft Update Catalog and download the
+          # 32-bit and 64-bit Windows 7 files. Only files signed by Microsoft are used.
+          New-Item -ItemType Directory -Force installer/windows7 | Out-Null
+          $search = (Invoke-WebRequest 'https://www.catalog.update.microsoft.com/Search.aspx?q=KB3063858' -UseBasicParsing).Content
+          $rows = [regex]::Matches($search, "id=['""]([0-9a-f-]{36})_link['""][^>]*>\s*([^<]+?)\s*</a>")
+          $wanted = @{ 'x86' = '^Update for Windows 7 \(KB3063858\)$'; 'x64' = '^Update for Windows 7 for x64-based Systems \(KB3063858\)$' }
+          foreach ($arch in $wanted.Keys) {
+            $row = $rows | Where-Object { $_.Groups[2].Value.Trim() -match $wanted[$arch] } | Select-Object -First 1
+            if (-not $row) { throw "KB3063858 ($arch) was not found in the Update Catalog" }
+            $id = $row.Groups[1].Value
+            $body = 'updateIDs=[{"size":0,"languages":"","uidInfo":"' + $id + '","updateID":"' + $id + '"}]'
+            $dialog = (Invoke-WebRequest 'https://www.catalog.update.microsoft.com/DownloadDialog.aspx' -Method Post -Body $body -ContentType 'application/x-www-form-urlencoded' -UseBasicParsing).Content
+            $url = [regex]::Match($dialog, "files\[0\]\.url\s*=\s*'([^']+)'").Groups[1].Value
+            if (-not $url) { throw "No download address for KB3063858 ($arch)" }
+            $file = "installer/windows7/KB3063858-$arch.msu"
+            Write-Host "KB3063858 $arch : $url"
+            Invoke-WebRequest $url -OutFile $file -UseBasicParsing
+            $sig = Get-AuthenticodeSignature $file
+            Write-Host "  $((Get-Item $file).Length) bytes, signature: $($sig.Status) - $($sig.SignerCertificate.Subject)"
+            Write-Host "  SHA256: $((Get-FileHash $file -Algorithm SHA256).Hash)"
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+              throw "KB3063858 ($arch) is not signed by Microsoft"
+            }
+          }
+
       - name: Install Inno Setup
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
@@ -77,7 +104,10 @@ jobs:
 
       - name: Install on a Windows 10/11 PC without Python (Python 3.12 chosen)
         timeout-minutes: 15
-        run: ./installer/test-install.ps1 -ExpectedPython Python312-32 -PythonPreinstalledOnRunner
+        # /TESTWIN7UPDATE=1 also runs the Windows 7 update step; on this newer
+        # Windows the update is "not needed", so setup must carry on normally.
+        run: |
+          ./installer/test-install.ps1 -ExpectedPython Python312-32 -PythonPreinstalledOnRunner -ExtraArgs '/TESTWIN7UPDATE=1' -ExpectLog 'KB3063858: wusa returned'
 
       - name: Show install logs
         if: failure()

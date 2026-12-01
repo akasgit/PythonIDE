@@ -10,7 +10,9 @@ param(
     # skips the checks that need a fresh install.
     [switch]$PythonPreinstalledOnRunner,
     # Python's install is made to fail: the shortcut must open "Start PythonIDE.bat".
-    [switch]$PythonInstallFails
+    [switch]$PythonInstallFails,
+    # Text that must appear in the setup log.
+    [string]$ExpectLog = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -27,6 +29,12 @@ $p = Start-Process $setup -ArgumentList $arguments -Wait -PassThru
 if ($p.ExitCode -ne 0) { Get-Content $log; throw "Installer failed with code $($p.ExitCode)" }
 
 $app = "${env:ProgramFiles(x86)}\PythonIDE"
+
+if ($ExpectLog) {
+    $found = Select-String -Path $log -Pattern ([regex]::Escape($ExpectLog))
+    if (-not $found) { throw "The setup log does not contain: $ExpectLog" }
+    Write-Host "Setup log: $($found[0].Line.Trim())"
+}
 
 if ($PythonInstallFails) {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\PythonIDE.lnk")

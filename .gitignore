@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 installer/Output/
 installer/python-*.exe
+installer/windows7/
